@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Mario Límites - Cálculo Multivariable</title>
+
+    <!-- Tailwind CSS for utility styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Pixel Fonts (Press Start 2P, VT323) & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+
+    <!-- KaTeX CSS & JS for rendering LaTeX math formulas -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+    <style>
+        :root {
+            --mario-sky: #5c94fc;
+            --mario-red: #e52521;
+            --mario-yellow: #fbd000;
+            --mario-green: #43b047;
+            --mario-brick: #b84418;
+            --mario-ground: #d86800;
+            --mario-dark: #0f172a;
+        }
+
+        .font-pixel { font-family: 'Press Start 2P', monospace; }
+        .font-retro { font-family: 'VT323', monospace; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            user-select: none;
+        }
+
+        .sky-bg {
+            background: linear-gradient(180deg, #5c94fc 0%, #80b0ff 70%, #b8d0ff 100%);
+        }
+
+        .ground-pattern {
+            background-color: var(--mario-ground);
+            background-image: radial-gradient(#a04000 20%, transparent 20%),
+                              radial-gradient(#a04000 20%, transparent 20%);
+            background-size: 16px 16px;
+            background-position: 0 0, 8px 8px;
+            border-top: 5px solid #00a800;
+        }
+
+        .mario-block {
+            background: #fc9838;
+            border: 4px solid #000;
+            box-shadow: inset -4px -4px 0px #a44400, inset 4px 4px 0px #ffcc80;
+        }
+
+        .cloud {
+            background: #ffffff;
+            border-radius: 20px;
+            position: absolute;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+        }
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: #ffffff;
+            border-radius: 50%;
+        }
+        .cloud::before { width: 24px; height: 24px; top: -10px; left: 10px; }
+        .cloud::after { width: 30px; height: 30px; top: -14px; right: 10px; }
+
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-bounce-slow {
+            animation: bounce-slow 1.5s infinite ease-in-out;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #fbbf24; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-center items-center p-2 sm:p-4">
+
+    <div id="game-container" class="w-full max-w-4xl bg-slate-900 border-4 border-amber-500 rounded-2xl shadow-2xl overflow-hidden flex flex-col min-h-[680px] relative">
+
+        <!-- TOP HUD BAR -->
+        <header class="bg-black/90 p-3 sm:p-4 border-b-4 border-amber-500 flex flex-wrap justify-between items-center gap-2 font-pixel text-[10px] sm:text-xs text-white z-20">
+            <div class="flex items-center gap-2 text-red-500">
+                <span class="text-base sm:text-xl">🍄</span>
+                <div>
+                    <div class="text-gray-400 text-[8px] sm:text-[10px]">VIDAS</div>
+                    <div id="hud-lives" class="text-red-400 font-bold">x3</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 text-yellow-400">
+                <span class="text-base sm:text-xl">🪙</span>
+                <div>
+                    <div class="text-gray-400 text-[8px] sm:text-[10px]">MONEDAS</div>
+                    <div id="hud-coins" class="text-white">0 / 300</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 text-amber-400">
+                <span class="text-base sm:text-xl">⭐</span>
+                <div>
+                    <div class="text-gray-400 text-[8px] sm:text-[10px]">PUNTOS</div>
+                    <div id="hud-score-display" class="text-yellow-400">0 / 3000</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 text-blue-400">
+                <span class="text-base sm:text-xl">🗺️</span>
+                <div>
+                    <div class="text-gray-400 text-[8px] sm:text-[10px]">MUNDO</div>
+                    <div id="hud-world" class="text-white">1-1</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 text-green-400">
+                <span class="text-base sm:text-xl">🎓</span>
+                <div>
+                    <div class="text-gray-400 text-[8px] sm:text-[10px]">NOTA (0-5)</div>
+                    <div id="hud-grade" class="text-green-300 font-bold">0.0 / 5.0</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- PANTALLA DE INICIO / WELCOME SCREEN -->
+        <section id="screen-start" class="flex-1 flex flex-col items-center justify-center p-6 text-center sky-bg relative overflow-hidden">
+            <div class="cloud w-24 h-8 top-8 left-8"></div>
+            <div class="cloud w-32 h-10 top-12 right-12"></div>
+            <div class="cloud w-20 h-6 bottom-24 left-1/4"></div>
+
+            <div class="bg-black/85 backdrop-blur-md p-6 sm:p-8 rounded-2xl border-4 border-yellow-400 shadow-2xl max-w-xl z-10 my-auto">
+                <h1 class="font-pixel text-yellow-400 text-lg sm:text-2xl md:text-3xl leading-relaxed mb-4 drop-shadow-md">
+                    SUPER MARIO<br><span class="text-red-500">LÍMITES</span>
+                </h1>
+                
+                <p class="text-gray-200 text-xs sm:text-sm mb-4 leading-relaxed">
+                    ¡Supera los <strong class="text-yellow-300">18 Niveles de Cálculo Multivariable</strong>! Tienes <strong class="text-amber-400">5 minutos</strong> por ejercicio. Cuanto más rápido respondas, ¡más puntos y monedas obtendrás!
+                </p>
+
+                <!-- Temas a Evaluar -->
+                <div class="grid grid-cols-2 gap-2 text-left text-[11px] sm:text-xs text-gray-300 mb-6 bg-slate-900/80 p-3 rounded-xl border border-slate-700">
+                    <div>📍 Directos & 3D</div>
+                    <div>🎯 Factorización</div>
+                    <div>✂️ Racionalización</div>
+                    <div>📐 Trigonométricos</div>
+                    <div>🌀 Coordenadas Polares</div>
+                    <div>⚡ L'Hôpital & Acotación</div>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="text-left text-[10px] sm:text-xs text-amber-300 font-pixel flex items-center gap-1">
+                        <span>👤</span> JUGADOR / ESTUDIANTE:
+                    </div>
+                    <input type="text" id="player-name-input" placeholder="Tu nombre..." class="w-full px-4 py-3 bg-slate-800 border-2 border-amber-400 rounded-xl text-white font-bold text-center focus:outline-none focus:border-yellow-300 text-sm shadow-inner" value="Estudiante de Cálculo">
+                    
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <button onclick="startGame()" class="flex-1 py-3.5 bg-red-600 hover:bg-red-500 active:scale-95 text-white font-pixel text-xs rounded-xl border-b-4 border-red-800 shadow-lg transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer">
+                            <span>🎮</span> INICIAR AVENTURA
+                        </button>
+                        <button onclick="openLeaderboardModal()" class="py-3.5 px-4 bg-yellow-500 hover:bg-yellow-400 active:scale-95 text-black font-pixel text-xs rounded-xl border-b-4 border-yellow-700 shadow-lg transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer">
+                            🏆 TOP 10 GANADORES
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="absolute bottom-0 left-0 right-0 h-10 ground-pattern"></div>
+        </section>
+
+        <!-- PANTALLA DE JUEGO PRINCIPAL -->
+        <section id="screen-game" class="hidden flex-col flex-1">
+            
+            <!-- Stage Viewport -->
+            <div id="stage-viewport" class="sky-bg relative h-36 sm:h-44 border-b-4 border-amber-900 overflow-hidden flex items-end px-6 justify-between">
+                <div class="cloud w-20 h-8 top-3 left-10"></div>
+                <div class="cloud w-28 h-10 top-6 right-20"></div>
+
+                <div class="absolute top-3 left-4 bg-black/70 backdrop-blur-sm text-yellow-300 font-pixel text-[9px] sm:text-xs px-3 py-1.5 rounded-lg border border-yellow-400/50 flex items-center gap-2 z-10">
+                    <span id="world-badge-icon">📍</span>
+                    <span id="world-category-title">Cargando Mundo...</span>
+                </div>
+
+                <!-- Mario SVG Sprite -->
+                <div id="mario-character" class="relative z-20 mb-2 transition-transform duration-300 transform">
+                    <svg class="w-12 h-14 sm:w-14 sm:h-16 drop-shadow-md" viewBox="0 0 100 120" fill="none">
+                        <path d="M20 35 C20 15, 80 15, 80 35 L90 38 L90 45 L15 45 Z" fill="#E52521"/>
+                        <circle cx="50" cy="30" r="10" fill="white"/>
+                        <text x="46" y="34" font-size="12" font-weight="bold" fill="#E52521">M</text>
+                        <rect x="25" y="45" width="50" height="30" rx="8" fill="#FCD8A5"/>
+                        <rect x="60" y="50" width="8" height="12" rx="4" fill="#000"/>
+                        <path d="M30 68 Q50 65 75 68 Q80 78 50 78 Q25 78 30 68 Z" fill="#4A2511"/>
+                        <circle cx="68" cy="60" r="8" fill="#FCD8A5" stroke="#D49A6A" stroke-width="2"/>
+                        <path d="M25 75 L75 75 L80 110 L20 110 Z" fill="#E52521"/>
+                        <path d="M30 75 L45 110 L55 110 L70 75 Z" fill="#0022B4"/>
+                        <circle cx="38" cy="88" r="4" fill="#FCD000"/>
+                        <circle cx="62" cy="88" r="4" fill="#FCD000"/>
+                        <rect x="15" y="105" width="28" height="12" rx="5" fill="#6A3805"/>
+                        <rect x="57" y="105" width="28" height="12" rx="5" fill="#6A3805"/>
+                    </svg>
+                </div>
+
+                <!-- Interactive Question Block -->
+                <div id="interactive-block" class="mario-block w-12 h-12 sm:w-14 sm:h-14 rounded-lg flex items-center justify-center font-pixel text-black font-bold text-lg sm:text-xl shadow-xl mb-12 animate-bounce-slow cursor-pointer z-10" onclick="bounceBlock()">
+                    ?
+                </div>
+
+                <!-- Enemy SVG (Goomba) -->
+                <div id="enemy-character" class="relative z-10 mb-2 transition-all duration-300">
+                    <svg class="w-10 h-10 sm:w-12 sm:h-12 drop-shadow-md" viewBox="0 0 100 100">
+                        <path d="M50 10 C20 10, 10 50, 10 75 L90 75 C90 50, 80 10, 50 10 Z" fill="#8B4513"/>
+                        <path d="M25 45 C25 35, 75 35, 75 45 C75 70, 25 70, 25 45 Z" fill="#FCD8A5"/>
+                        <path d="M30 40 L45 50 L35 55 Z" fill="black"/>
+                        <path d="M70 40 L55 50 L65 55 Z" fill="black"/>
+                        <polygon points="35,65 40,55 45,65" fill="white"/>
+                        <polygon points="55,65 60,55 65,65" fill="white"/>
+                        <ellipse cx="30" cy="85" rx="18" ry="10" fill="black"/>
+                        <ellipse cx="70" cy="85" rx="18" ry="10" fill="black"/>
+                    </svg>
+                </div>
+
+                <div id="flagpole-container" class="absolute right-16 bottom-4 h-28 w-10 flex flex-col items-center justify-end z-10">
+                    <div class="w-3 h-3 bg-yellow-400 rounded-full border border-black shadow"></div>
+                    <div class="w-2 flex-1 bg-gradient-to-r from-gray-200 via-white to-gray-400 border-x border-black relative">
+                        <div id="mario-flag" class="absolute top-1 left-2 w-6 h-5 bg-green-500 border border-black rounded-r flex items-center justify-center text-[8px] font-pixel text-white transition-all duration-700 shadow-md">
+                            🍄
+                        </div>
+                    </div>
+                </div>
+
+                <div id="castle-element" class="absolute right-2 bottom-4 z-10">
+                    <svg class="w-12 h-14 sm:w-14 sm:h-16" viewBox="0 0 100 120">
+                        <rect x="10" y="40" width="80" height="80" fill="#B84418" stroke="black" stroke-width="3"/>
+                        <rect x="25" y="20" width="50" height="20" fill="#B84418" stroke="black" stroke-width="3"/>
+                        <rect x="40" y="70" width="20" height="50" fill="black" rx="10"/>
+                        <polygon points="50,0 20,20 80,20" fill="#8B0000" stroke="black" stroke-width="2"/>
+                    </svg>
+                </div>
+
+                <div class="absolute bottom-0 left-0 right-0 h-4 ground-pattern"></div>
+
+                <!-- Level Transition Overlay -->
+                <div id="level-transition-overlay" class="hidden absolute inset-0 bg-black z-30 flex-col items-center justify-center font-pixel text-white text-center transition-opacity duration-300">
+                    <div id="trans-world-title" class="text-yellow-400 text-base sm:text-xl mb-4 leading-relaxed">MUNDO 1-1</div>
+                    <div class="flex items-center justify-center gap-3 text-xs sm:text-sm text-gray-300">
+                        <span class="text-red-500 text-lg">🍄</span> x <span id="trans-mario-lives" class="text-yellow-300">3</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MATH QUESTION CARD -->
+            <div class="p-4 sm:p-6 bg-slate-800 flex-1 flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-pixel text-amber-400">PREGUNTA <span id="q-index">1</span> DE <span id="q-total">18</span></span>
+                        
+                        <!-- 5-MINUTE TIMER DISPLAY -->
+                        <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1 rounded-lg border border-amber-500/50 shadow-inner">
+                            <span class="text-xs font-pixel text-red-400 animate-pulse">⏰</span>
+                            <span id="timer-display" class="font-pixel text-xs text-yellow-300">05:00</span>
+                        </div>
+
+                        <button id="btn-hint" onclick="useHint()" class="px-3 py-1.5 bg-yellow-500 hover:bg-yellow-400 text-black text-xs font-pixel rounded-lg transition border border-yellow-300 shadow flex items-center gap-1 active:scale-95 cursor-pointer">
+                            <span>🍄</span> PISTA (-20%)
+                        </button>
+                    </div>
+
+                    <!-- TIMER PROGRESS BAR -->
+                    <div class="w-full bg-slate-900 rounded-full h-2 mb-3 border border-slate-700 overflow-hidden shadow-inner">
+                        <div id="timer-bar" class="bg-green-500 h-full transition-all duration-1000 ease-linear" style="width: 100%;"></div>
+                    </div>
+
+                    <p id="q-text" class="text-gray-100 font-medium text-sm sm:text-base mb-3">
+                        Calcula el siguiente límite evaluando la función:
+                    </p>
+
+                    <!-- KaTeX Formula Display Container -->
+                    <div class="bg-slate-900 border-2 border-slate-700 p-4 rounded-xl text-center mb-4 min-h-[70px] flex items-center justify-center text-lg sm:text-xl text-yellow-300 shadow-inner overflow-x-auto">
+                        <div id="katex-formula"></div>
+                    </div>
+
+                    <!-- Hint Box -->
+                    <div id="hint-box" class="hidden mb-4 p-3 bg-amber-900/50 border border-amber-500/50 rounded-xl text-amber-200 text-xs flex items-start gap-2">
+                        <span class="text-base">💡</span>
+                        <div id="hint-text">Pista de resolución...</div>
+                    </div>
+                </div>
+
+                <!-- Answer Options Container (Supports Rendered Math Fractions) -->
+                <div id="options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-2"></div>
+
+                <!-- Simplified Result & Points Banner Panel -->
+                <div id="feedback-panel" class="hidden mt-4 p-4 rounded-xl border text-xs sm:text-sm flex-col gap-3 shadow-lg">
+                    <div id="feedback-title" class="font-pixel flex items-center gap-2 text-sm sm:text-base"></div>
+                    <div id="feedback-score-card" class="bg-black/40 p-2.5 rounded-lg border border-white/20 font-pixel text-xs flex justify-around items-center"></div>
+                    
+                    <button id="btn-next-question" onclick="nextQuestion()" class="mt-1 w-full py-3 bg-amber-500 hover:bg-amber-400 active:scale-95 text-black font-pixel text-xs rounded-lg transition border-b-4 border-amber-700 shadow flex items-center justify-center gap-2 cursor-pointer">
+                        SIGUIENTE NIVEL ➔
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- PANTALLA DE RESULTADOS -->
+        <section id="screen-results" class="hidden flex-col flex-1 p-6 text-center justify-between sky-bg relative overflow-y-auto">
+            <div class="bg-black/85 backdrop-blur-md p-6 sm:p-8 rounded-2xl border-4 border-yellow-400 shadow-2xl max-w-2xl mx-auto my-auto w-full">
+                
+                <div class="text-3xl sm:text-5xl mb-2 animate-bounce">🏆</div>
+                <h2 class="font-pixel text-yellow-400 text-lg sm:text-2xl mb-2">¡AVENTURA FINALIZADA!</h2>
+                <p id="results-player-greeting" class="text-gray-300 text-xs sm:text-sm mb-4">Gran esfuerzo en el Reino del Cálculo Diferencial y Multivariable.</p>
+
+                <!-- Final Grade Display Card -->
+                <div class="bg-slate-900 border-2 border-amber-400 p-4 sm:p-6 rounded-2xl mb-6 shadow-inner flex flex-col items-center justify-center gap-2">
+                    <span class="text-xs font-pixel text-gray-400">CALIFICACIÓN FINAL</span>
+                    <div id="final-grade-display" class="font-pixel text-3xl sm:text-5xl text-green-400 my-2">
+                        5.0 / 5.0
+                    </div>
+                    <div id="final-grade-badge" class="px-4 py-1 rounded-full text-xs font-bold bg-green-900/80 text-green-300 border border-green-500">
+                        ¡EXCELENTE - DOMINIO TOTAL!
+                    </div>
+                </div>
+
+                <!-- Estadísticas del Jugador (Puntos y Monedas) -->
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="bg-slate-900 border-2 border-amber-400 p-4 rounded-2xl shadow-inner flex flex-col items-center justify-center">
+                        <span class="text-2xl sm:text-4xl mb-2">⭐</span>
+                        <span class="text-[10px] sm:text-xs font-pixel text-gray-400">PUNTOS OBTENIDOS</span>
+                        <span id="final-score-display" class="font-pixel text-xl sm:text-3xl text-yellow-400 mt-2">0 / 3000</span>
+                    </div>
+                    <div class="bg-slate-900 border-2 border-yellow-400 p-4 rounded-2xl shadow-inner flex flex-col items-center justify-center">
+                        <span class="text-2xl sm:text-4xl mb-2">🪙</span>
+                        <span class="text-[10px] sm:text-xs font-pixel text-gray-400">MONEDAS GANADAS</span>
+                        <span id="final-coins-display" class="font-pixel text-xl sm:text-3xl text-white mt-2">0 / 300</span>
+                    </div>
+                </div>
+
+                <!-- Breakdown by Category -->
+                <div class="text-left mb-6">
+                    <h3 class="font-pixel text-xs text-yellow-300 mb-3">DESGLOSE POR TEMA:</h3>
+                    <div id="category-breakdown-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                    <button onclick="restartGame()" class="flex-1 py-3 bg-red-600 hover:bg-red-500 text-white font-pixel text-xs rounded-xl border-b-4 border-red-800 shadow transition flex items-center justify-center gap-2 cursor-pointer">
+                        🔄 JUGAR DE NUEVO
+                    </button>
+                    <button onclick="openLeaderboardModal()" class="py-3 px-4 bg-yellow-500 hover:bg-yellow-400 text-black font-pixel text-xs rounded-xl border-b-4 border-yellow-700 shadow transition flex items-center justify-center gap-2 cursor-pointer">
+                        🏆 TOP 10
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- MODAL DE TABLA DE GANADORES -->
+    <div id="modal-leaderboard" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-4 border-yellow-400 rounded-2xl p-6 max-w-lg w-full text-center shadow-2xl relative">
+            <h2 class="font-pixel text-yellow-400 text-base sm:text-lg mb-4 flex items-center justify-center gap-2">
+                <span>🏆</span> HALL OF FAME (TOP 10)
+            </h2>
+            <div class="overflow-x-auto max-h-72 mb-4 text-left">
+                <table class="w-full text-xs text-gray-200">
+                    <thead class="text-[10px] font-pixel text-amber-400 border-b border-slate-700 sticky top-0 bg-slate-900">
+                        <tr>
+                            <th class="py-2 px-1">#</th>
+                            <th class="py-2 px-2">JUGADOR</th>
+                            <th class="py-2 px-2 text-center">NOTA</th>
+                            <th class="py-2 px-2 text-right">PUNTOS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modal-leaderboard-body" class="divide-y divide-slate-800"></tbody>
+                </table>
+            </div>
+            <button onclick="closeLeaderboardModal()" class="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-pixel text-xs rounded-xl border-b-4 border-red-800 transition cursor-pointer">
+                CERRAR
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 18 QUESTION BANK - VARIED SOLUTION LEVELS & MULTIVARIABLE TOPICS WITH FORMATTED MATH FRACTIONS
+        const QUESTION_BANK = [
+            {
+                world: "MUNDO 1-1",
+                category: "Límites Directos",
+                badgeIcon: "📍",
+                questionText: "Nivel 1 (Básico): Sustituye directamente las variables (x,y) -> (1, 2) en el polinomio:",
+                latexFormula: "\\lim_{(x,y) \\to (1,2)} (3x^2 y - y^2 + 5)",
+                hint: "Sustituye x = 1 e y = 2 directamente en la expresión.",
+                options: [
+                    { text: "7", correct: true },
+                    { text: "5", correct: false },
+                    { text: "9", correct: false },
+                    { text: "3", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 1-2",
+                category: "Límites Directos",
+                badgeIcon: "📍",
+                questionText: "Nivel 1 (Básico): Evalúa el límite trascendente sustituyendo (x,y) -> (0, π/4):",
+                latexFormula: "\\lim_{(x,y) \\to (0, \\pi/4)} e^{2x} \\cdot \\sin(y)",
+                hint: "Recuerda que e^0 = 1 y sin(π/4) = √2 / 2.",
+                options: [
+                    { text: "\\dfrac{\\sqrt{2}}{2}", correct: true },
+                    { text: "1", correct: false },
+                    { text: "0", correct: false },
+                    { text: "\\dfrac{\\sqrt{3}}{2}", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 2-1",
+                category: "Factorización",
+                badgeIcon: "🎯",
+                questionText: "Nivel 2 (Intermedio): Resuelve la indeterminación 0/0 factorizando la diferencia de cuadrados:",
+                latexFormula: "\\lim_{(x,y) \\to (2,2)} \\frac{x^2 - y^2}{x - y}",
+                hint: "Escribe x² - y² como (x - y)(x + y) y simplifica.",
+                options: [
+                    { text: "4", correct: true },
+                    { text: "0", correct: false },
+                    { text: "2", correct: false },
+                    { text: "No existe", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 2-2",
+                category: "Factorización",
+                badgeIcon: "🎯",
+                questionText: "Nivel 2 (Intermedio): Factoriza el factor común en el numerador cuando (x,y) -> (1,1):",
+                latexFormula: "\\lim_{(x,y) \\to (1,1)} \\frac{x^2 y - x y}{x - 1}",
+                hint: "Factoriza el término xy en el numerador: xy(x - 1).",
+                options: [
+                    { text: "1", correct: true },
+                    { text: "0", correct: false },
+                    { text: "2", correct: false },
+                    { text: "Indefinido", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 2-3",
+                category: "Factorización",
+                badgeIcon: "🎯",
+                questionText: "Nivel 3 (Avanzado): Factoriza la diferencia de cubos para la tendencia (x,y) -> (3,3):",
+                latexFormula: "\\lim_{(x,y) \\to (3,3)} \\frac{x^3 - y^3}{x - y}",
+                hint: "Aplica la identidad x³ - y³ = (x - y)(x² + xy + y²).",
+                options: [
+                    { text: "27", correct: true },
+                    { text: "9", correct: false },
+                    { text: "18", correct: false },
+                    { text: "0", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 3-1",
+                category: "Racionalización",
+                badgeIcon: "✂️",
+                questionText: "Nivel 2 (Intermedio): Racionaliza multiplicando por el conjugado del radical:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{x y}{\\sqrt{xy + 1} - 1}",
+                hint: "Multiplica numerador y denominador por (√(xy + 1) + 1).",
+                options: [
+                    { text: "2", correct: true },
+                    { text: "0", correct: false },
+                    { text: "1", correct: false },
+                    { text: "No existe", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 3-2",
+                category: "Racionalización",
+                badgeIcon: "✂️",
+                questionText: "Nivel 3 (Avanzado): Racionaliza la diferencia de raíces cuadradas cuando (x,y) -> (1,1):",
+                latexFormula: "\\lim_{(x,y) \\to (1,1)} \\frac{x - y}{\\sqrt{x} - \\sqrt{y}}",
+                hint: "Expresa (x - y) como (√x - √y)(√x + √y) o usa conjugados.",
+                options: [
+                    { text: "2", correct: true },
+                    { text: "1", correct: false },
+                    { text: "0", correct: false },
+                    { text: "4", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 4-1",
+                category: "Trigonométricos",
+                badgeIcon: "📐",
+                questionText: "Nivel 2 (Intermedio): Utiliza el límite trigonométrico fundamental sin(u)/u -> 1:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{\\sin(x^2 + y^2)}{x^2 + y^2}",
+                hint: "Haz el cambio de variable u = x² + y² donde u -> 0.",
+                options: [
+                    { text: "1", correct: true },
+                    { text: "0", correct: false },
+                    { text: "\\infty", correct: false },
+                    { text: "No existe", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 4-2",
+                category: "Trigonométricos",
+                badgeIcon: "📐",
+                questionText: "Nivel 2 (Intermedio): Evalúa el límite trigonométrico con coseno cuando (x,y) -> (0,0):",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{1 - \\cos(xy)}{xy}",
+                hint: "Sea u = xy -> 0. Recuerda que lim_(u->0) (1 - cos u)/u = 0.",
+                options: [
+                    { text: "0", correct: true },
+                    { text: "1", correct: false },
+                    { text: "\\dfrac{1}{2}", correct: false },
+                    { text: "No existe", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 4-3",
+                category: "Trigonométricos",
+                badgeIcon: "📐",
+                questionText: "Nivel 3 (Avanzado): Aplica la propiedad de tan(u)/u -> 1 con sustitución u = 3xy:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{\\tan(3x y)}{x y}",
+                hint: "Multiplica y divide por 3 para igualar el argumento.",
+                options: [
+                    { text: "3", correct: true },
+                    { text: "1", correct: false },
+                    { text: "0", correct: false },
+                    { text: "\\dfrac{1}{3}", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 5-1",
+                category: "Coordenadas Polares",
+                badgeIcon: "🌀",
+                questionText: "Nivel 2 (Intermedio): Cambia a polares (x = r cos θ, y = r sin θ) cuando r -> 0:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{x^3 + y^3}{x^2 + y^2}",
+                hint: "Sustituye x² + y² = r² y x³ + y³ = r³(cos³θ + sin³θ).",
+                options: [
+                    { text: "0", correct: true },
+                    { text: "1", correct: false },
+                    { text: "2", correct: false },
+                    { text: "No existe", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 5-2",
+                category: "Coordenadas Polares",
+                badgeIcon: "🌀",
+                questionText: "Nivel 3 (Avanzado): Transforma a coordenadas polares y simplifica los términos en r:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{x^2 y}{x^2 + y^2}",
+                hint: "El numerador queda r³ cos²θ sinθ y el denominador r².",
+                options: [
+                    { text: "0", correct: true },
+                    { text: "1", correct: false },
+                    { text: "\\dfrac{1}{2}", correct: false },
+                    { text: "No existe", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 5-3",
+                category: "Coordenadas Polares",
+                badgeIcon: "🌀",
+                questionText: "Nivel 3 (Avanzado): Evalúa si la función cuadrática en polares converge uniformemente:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{x^4 - y^4}{x^2 + y^2}",
+                hint: "Simplifica r⁴(cos⁴θ - sin⁴θ) / r² = r²(cos⁴θ - sin⁴θ).",
+                options: [
+                    { text: "0", correct: true },
+                    { text: "1", correct: false },
+                    { text: "-1", correct: false },
+                    { text: "No existe", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 6-1",
+                category: "L'Hôpital & Acotación",
+                badgeIcon: "⚡",
+                questionText: "Nivel 2 (Intermedio): Usa el Teorema del Sándwich sabiendo que |sin(t)| ≤ 1:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} (x^2 + y^2) \\sin\\left(\\frac{1}{x^2 + y^2}\\right)",
+                hint: "Un término que tiende a 0 multiplicado por una función acotada da 0.",
+                options: [
+                    { text: "0", correct: true },
+                    { text: "1", correct: false },
+                    { text: "\\infty", correct: false },
+                    { text: "No existe", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 6-2",
+                category: "L'Hôpital & Acotación",
+                badgeIcon: "⚡",
+                questionText: "Nivel 3 (Avanzado): Evalúa sobre la trayectoria y = mx para determinar la existencia del límite:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{x y}{x^2 + y^2}",
+                hint: "Sustituye y = mx. El resultado dará m / (1 + m²), que depende de m.",
+                options: [
+                    { text: "No existe", correct: true },
+                    { text: "0", correct: false },
+                    { text: "1", correct: false },
+                    { text: "\\dfrac{1}{2}", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 6-3",
+                category: "L'Hôpital & Acotación",
+                badgeIcon: "⚡",
+                questionText: "Nivel 3 (Avanzado): Prueba la aproximación parabólica x = m y²:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{x y^2}{x^2 + y^4}",
+                hint: "Con x = m y², obtienes m / (m² + 1). ¡El límite depende del camino!",
+                options: [
+                    { text: "No existe", correct: true },
+                    { text: "0", correct: false },
+                    { text: "1", correct: false },
+                    { text: "\\dfrac{1}{2}", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 7-1",
+                category: "L'Hôpital & Acotación",
+                badgeIcon: "⚡",
+                questionText: "Nivel 4 (Experto): Resuelve la indeterminación exponencial 1^∞ mediante sustitución u:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} (1 + x^2 + y^2)^{\\frac{1}{x^2 + y^2}}",
+                hint: "Usa el límite clásico lim_(u->0) (1 + u)^(1/u) = e.",
+                options: [
+                    { text: "e", correct: true },
+                    { text: "1", correct: false },
+                    { text: "0", correct: false },
+                    { text: "\\infty", correct: false }
+                ]
+            },
+            {
+                world: "MUNDO 7-2",
+                category: "L'Hôpital & Acotación",
+                badgeIcon: "⚡",
+                questionText: "Nivel 4 (Desafío Bowser): Aplica L'Hôpital con la función logaritmo natural:",
+                latexFormula: "\\lim_{(x,y) \\to (0,0)} \\frac{\\ln(1 + x^2 + y^2)}{x^2 + y^2}",
+                hint: "Sea u = x² + y² -> 0. Aplica lim_(u->0) ln(1 + u)/u = 1.",
+                options: [
+                    { text: "1", correct: true },
+                    { text: "0", correct: false },
+                    { text: "e", correct: false },
+                    { text: "No existe", correct: false }
+                ]
+            }
+        ];
+
+        // WEB AUDIO API SOUND SYSTEM (Zero External Assets Required)
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new AudioCtx();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        const sounds = {
+            playJump() {
+                try {
+                    const ctx = getAudioContext();
+                    if (!ctx) return;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(150, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.15);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.15);
+                } catch(e) {}
+            },
+            playCoin() {
+                try {
+                    const ctx = getAudioContext();
+                    if (!ctx) return;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(987.77, ctx.currentTime);
+                    osc.frequency.setValueAtTime(1318.51, ctx.currentTime + 0.08);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.3);
+                } catch(e) {}
+            },
+            playCorrect() {
+                try {
+                    const ctx = getAudioContext();
+                    if (!ctx) return;
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.1);
+                    osc.frequency.setValueAtTime(783.99, now + 0.2);
+                    osc.frequency.setValueAtTime(1046.50, now + 0.3);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                    osc.start();
+                    osc.stop(now + 0.5);
+                } catch(e) {}
+            },
+            playWrong() {
+                try {
+                    const ctx = getAudioContext();
+                    if (!ctx) return;
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.setValueAtTime(180, now + 0.15);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                    osc.start();
+                    osc.stop(now + 0.4);
+                } catch(e) {}
+            },
+            playFlagpole() {
+                try {
+                    const ctx = getAudioContext();
+                    if (!ctx) return;
+                    const now = ctx.currentTime;
+                    const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99];
+                    notes.forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.type = 'square';
+                        osc.frequency.value = freq;
+                        gain.gain.setValueAtTime(0.1, now + idx * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.08 + 0.15);
+                        osc.start(now + idx * 0.08);
+                        osc.stop(now + idx * 0.08 + 0.15);
+                    });
+                } catch(e) {}
+            }
+        };
+
+        let currentQuestionIndex = 0;
+        let score = 0; // Max 3000
+        let coins = 0; // Max 300
+        let lives = 3;
+        let playerName = "Estudiante de Cálculo";
+        let usedHint = false;
+
+        // Timer configuration: 5 minutes = 300 seconds per exercise
+        const MAX_QUESTION_TIME = 300;
+        let timeLeft = MAX_QUESTION_TIME;
+        let questionTimer = null;
+
+        // Base points/coins allocation per question
+        const BASE_QUESTION_POINTS = 167;
+        const BASE_QUESTION_COINS = 17;
+
+        // Category Tracking for Final Breakdown
+        let categoryStats = {};
+
+        function startQuestionTimer() {
+            stopQuestionTimer();
+            timeLeft = MAX_QUESTION_TIME;
+            updateTimerUI();
+
+            questionTimer = setInterval(() => {
+                timeLeft--;
+                updateTimerUI();
+
+                if (timeLeft <= 0) {
+                    stopQuestionTimer();
+                    handleTimeUp();
+                }
+            }, 1000);
+        }
+
+        function stopQuestionTimer() {
+            if (questionTimer) {
+                clearInterval(questionTimer);
+                questionTimer = null;
+            }
+        }
+
+        function updateTimerUI() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            const formatted = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            
+            const timerDisplay = document.getElementById('timer-display');
+            if (timerDisplay) timerDisplay.innerText = formatted;
+
+            const timerBar = document.getElementById('timer-bar');
+            if (timerBar) {
+                const pct = Math.max(0, (timeLeft / MAX_QUESTION_TIME) * 100);
+                timerBar.style.width = `${pct}%`;
+                if (pct < 25) {
+                    timerBar.className = "bg-red-500 h-full transition-all duration-1000 ease-linear";
+                } else if (pct < 50) {
+                    timerBar.className = "bg-amber-400 h-full transition-all duration-1000 ease-linear";
+                } else {
+                    timerBar.className = "bg-green-500 h-full transition-all duration-1000 ease-linear";
+                }
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-lives').innerText = `x${lives}`;
+            document.getElementById('hud-coins').innerText = `${coins} / 300`;
+            document.getElementById('hud-score-display').innerText = `${score} / 3000`;
+            
+            if (QUESTION_BANK[currentQuestionIndex]) {
+                document.getElementById('hud-world').innerText = QUESTION_BANK[currentQuestionIndex].world;
+            }
+            
+            const currentGrade = Math.min(5.0, (score / 3000) * 5.0).toFixed(1);
+            document.getElementById('hud-grade').innerText = `${currentGrade} / 5.0`;
+        }
+
+        function startGame() {
+            stopQuestionTimer();
+            const nameInput = document.getElementById('player-name-input').value.trim();
+            if (nameInput) playerName = nameInput;
+
+            currentQuestionIndex = 0;
+            score = 0;
+            coins = 0;
+            lives = 3;
+
+            categoryStats = {};
+            QUESTION_BANK.forEach(q => {
+                if (!categoryStats[q.category]) {
+                    categoryStats[q.category] = { correct: 0, total: 0 };
+                }
+                categoryStats[q.category].total++;
+            });
+
+            document.getElementById('screen-start').classList.add('hidden');
+            document.getElementById('screen-results').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            document.getElementById('screen-game').classList.add('flex');
+
+            updateHUD();
+            loadQuestion();
+        }
+
+        // HELPER TO RENDER KATEX MATH FRACTIONS & RADICALS INSIDE OPTIONS
+        function renderOptionContent(container, text) {
+            if (text.includes('\\')) {
+                try {
+                    katex.render(text, container, { throwOnError: false, displayMode: false });
+                    return;
+                } catch (e) {
+                    container.innerText = text;
+                    return;
+                }
+            }
+            container.innerText = text;
+        }
+
+        function loadQuestion() {
+            usedHint = false;
+            document.getElementById('hint-box').classList.add('hidden');
+            document.getElementById('feedback-panel').classList.add('hidden');
+            document.getElementById('btn-hint').disabled = false;
+            document.getElementById('btn-hint').classList.remove('opacity-50');
+
+            const q = QUESTION_BANK[currentQuestionIndex];
+
+            document.getElementById('world-badge-icon').innerText = q.badgeIcon;
+            document.getElementById('world-category-title').innerText = `${q.world}: ${q.category}`;
+            document.getElementById('q-index').innerText = currentQuestionIndex + 1;
+            document.getElementById('q-total').innerText = QUESTION_BANK.length;
+            document.getElementById('q-text').innerText = q.questionText;
+
+            // Render main formula using KaTeX
+            const latexElem = document.getElementById('katex-formula');
+            try {
+                katex.render(q.latexFormula, latexElem, { throwOnError: false, displayMode: true });
+            } catch (e) {
+                latexElem.innerText = q.latexFormula;
+            }
+
+            // Shuffle and render options with proper math fraction rendering
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+
+            const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
+
+            shuffledOptions.forEach((opt) => {
+                const btn = document.createElement('button');
+                btn.className = "p-3 sm:p-4 bg-slate-700 hover:bg-amber-500 hover:text-black font-semibold text-xs sm:text-sm rounded-xl border-2 border-slate-600 transition text-center flex items-center justify-center shadow active:scale-98 cursor-pointer min-h-[56px]";
+                
+                const span = document.createElement('span');
+                span.className = "text-sm sm:text-base flex items-center justify-center";
+                renderOptionContent(span, opt.text);
+                btn.appendChild(span);
+
+                btn.onclick = () => selectOption(opt, btn);
+                optionsContainer.appendChild(btn);
+            });
+
+            showLevelTransition();
+            startQuestionTimer();
+        }
+
+        function showLevelTransition() {
+            const overlay = document.getElementById('level-transition-overlay');
+            const q = QUESTION_BANK[currentQuestionIndex];
+            document.getElementById('trans-world-title').innerText = `${q.world}\n${q.category.toUpperCase()}`;
+            document.getElementById('trans-mario-lives').innerText = lives;
+
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }, 700);
+        }
+
+        function bounceBlock() {
+            sounds.playJump();
+            const block = document.getElementById('interactive-block');
+            block.classList.remove('animate-bounce-slow');
+            block.style.transform = 'translateY(-15px)';
+            setTimeout(() => {
+                block.style.transform = 'translateY(0)';
+                block.classList.add('animate-bounce-slow');
+            }, 150);
+        }
+
+        function useHint() {
+            if (usedHint) return;
+            usedHint = true;
+            sounds.playCoin();
+            
+            const q = QUESTION_BANK[currentQuestionIndex];
+            document.getElementById('hint-text').innerText = q.hint;
+            document.getElementById('hint-box').classList.remove('hidden');
+            
+            document.getElementById('btn-hint').disabled = true;
+            document.getElementById('btn-hint').classList.add('opacity-50');
+        }
+
+        function selectOption(selectedOpt, btnElement) {
+            stopQuestionTimer();
+            const q = QUESTION_BANK[currentQuestionIndex];
+            const buttons = document.querySelectorAll('#options-container button');
+            buttons.forEach(btn => btn.disabled = true);
+
+            const feedbackPanel = document.getElementById('feedback-panel');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackScoreCard = document.getElementById('feedback-score-card');
+
+            if (selectedOpt.correct) {
+                sounds.playCorrect();
+                btnElement.classList.remove('bg-slate-700');
+                btnElement.classList.add('bg-green-600', 'text-white', 'border-green-400');
+
+                const timeSpent = MAX_QUESTION_TIME - timeLeft;
+                const timeRatio = Math.max(0.30, 1 - 0.70 * (Math.max(0, timeSpent - 10) / 110));
+
+                let earnedPoints = Math.round(BASE_QUESTION_POINTS * timeRatio);
+                let earnedCoins = Math.round(BASE_QUESTION_COINS * timeRatio);
+
+                if (usedHint) {
+                    earnedPoints = Math.round(earnedPoints * 0.8);
+                    earnedCoins = Math.round(earnedCoins * 0.8);
+                }
+
+                score += earnedPoints;
+                coins += earnedCoins;
+
+                if (score > 3000) score = 3000;
+                if (coins > 300) coins = 300;
+
+                categoryStats[q.category].correct++;
+
+                feedbackPanel.className = "mt-4 p-4 rounded-xl border text-xs sm:text-sm flex flex-col gap-3 bg-green-900/80 border-green-500 text-green-200 shadow-xl";
+                feedbackTitle.innerHTML = `<span class="text-xl">🎉</span> <span class="text-green-300 font-bold">¡RESPUESTA CORRECTA!</span>`;
+                feedbackScoreCard.innerHTML = `
+                    <div class="text-yellow-300 flex items-center gap-1"><span>⭐</span> +${earnedPoints} PTS <span class="text-[10px] text-gray-300">(${timeSpent}s)</span></div>
+                    <div class="text-white flex items-center gap-1"><span>🪙</span> +${earnedCoins} MONEDAS</div>
+                `;
+
+                const mario = document.getElementById('mario-character');
+                mario.style.transform = 'translateY(-20px)';
+                setTimeout(() => mario.style.transform = 'translateY(0)', 300);
+
+            } else {
+                sounds.playWrong();
+                btnElement.classList.remove('bg-slate-700');
+                btnElement.classList.add('bg-red-600', 'text-white', 'border-red-400');
+
+                lives--;
+
+                feedbackPanel.className = "mt-4 p-4 rounded-xl border text-xs sm:text-sm flex flex-col gap-3 bg-red-900/80 border-red-500 text-red-200 shadow-xl";
+                feedbackTitle.innerHTML = `<span class="text-xl">❌</span> <span class="text-red-300 font-bold">¡RESPUESTA INCORRECTA!</span>`;
+                feedbackScoreCard.innerHTML = `
+                    <div class="text-red-300 flex items-center gap-1"><span>🍄</span> -1 VIDA</div>
+                    <div class="text-gray-400 flex items-center gap-1"><span>⭐</span> +0 PTS</div>
+                `;
+            }
+
+            feedbackPanel.classList.remove('hidden');
+            updateHUD();
+
+            if (lives <= 0) {
+                document.getElementById('btn-next-question').innerText = "VER RESULTADOS FINALES ➔";
+            } else if (currentQuestionIndex >= QUESTION_BANK.length - 1) {
+                document.getElementById('btn-next-question').innerText = "FINALIZAR AVENTURA ➔";
+            } else {
+                document.getElementById('btn-next-question').innerText = "SIGUIENTE NIVEL ➔";
+            }
+        }
+
+        function handleTimeUp() {
+            sounds.playWrong();
+            const buttons = document.querySelectorAll('#options-container button');
+            buttons.forEach(btn => btn.disabled = true);
+
+            lives--;
+            updateHUD();
+
+            const feedbackPanel = document.getElementById('feedback-panel');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackScoreCard = document.getElementById('feedback-score-card');
+
+            feedbackPanel.className = "mt-4 p-4 rounded-xl border text-xs sm:text-sm flex flex-col gap-3 bg-red-900/80 border-red-500 text-red-200 shadow-xl";
+            feedbackTitle.innerHTML = `<span class="text-xl">⏰</span> <span class="text-red-300 font-bold">¡TIEMPO AGOTADO! (5 Minutos)</span>`;
+            feedbackScoreCard.innerHTML = `
+                <div class="text-red-300 flex items-center gap-1"><span>🍄</span> -1 VIDA</div>
+                <div class="text-gray-400 flex items-center gap-1"><span>⭐</span> +0 PTS</div>
+            `;
+
+            feedbackPanel.classList.remove('hidden');
+
+            if (lives <= 0) {
+                document.getElementById('btn-next-question').innerText = "VER RESULTADOS FINALES ➔";
+            } else if (currentQuestionIndex >= QUESTION_BANK.length - 1) {
+                document.getElementById('btn-next-question').innerText = "FINALIZAR AVENTURA ➔";
+            } else {
+                document.getElementById('btn-next-question').innerText = "SIGUIENTE NIVEL ➔";
+            }
+        }
+
+        function nextQuestion() {
+            if (lives <= 0 || currentQuestionIndex >= QUESTION_BANK.length - 1) {
+                finishGame();
+            } else {
+                currentQuestionIndex++;
+                loadQuestion();
+            }
+        }
+
+        function finishGame() {
+            stopQuestionTimer();
+            sounds.playFlagpole();
+
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-results').classList.remove('hidden');
+            document.getElementById('screen-results').classList.add('flex');
+
+            const finalGrade = Math.min(5.0, (score / 3000) * 5.0).toFixed(1);
+
+            document.getElementById('results-player-greeting').innerText = `¡Felicidades, ${playerName}! Has completado tu recorrido.`;
+            document.getElementById('final-score-display').innerText = `${score} / 3000`;
+            document.getElementById('final-coins-display').innerText = `${coins} / 300`;
+            document.getElementById('final-grade-display').innerText = `${finalGrade} / 5.0`;
+
+            const badgeElem = document.getElementById('final-grade-badge');
+            if (finalGrade >= 4.5) {
+                badgeElem.innerText = "¡EXCELENTE - DOMINIO TOTAL!";
+                badgeElem.className = "px-4 py-1 rounded-full text-xs font-bold bg-green-900/80 text-green-300 border border-green-500";
+            } else if (finalGrade >= 3.5) {
+                badgeElem.innerText = "¡BUEN TRABAJO - BUEN DOMINIO!";
+                badgeElem.className = "px-4 py-1 rounded-full text-xs font-bold bg-yellow-900/80 text-yellow-300 border border-yellow-500";
+            } else if (finalGrade >= 3.0) {
+                badgeElem.innerText = "APROBADO - REQUIERE REPASO";
+                badgeElem.className = "px-4 py-1 rounded-full text-xs font-bold bg-amber-900/80 text-amber-300 border border-amber-500";
+            } else {
+                badgeElem.innerText = "INSUFICIENTE - REVISA LOS TEMAS";
+                badgeElem.className = "px-4 py-1 rounded-full text-xs font-bold bg-red-900/80 text-red-300 border border-red-500";
+            }
+
+            const breakdownContainer = document.getElementById('category-breakdown-container');
+            breakdownContainer.innerHTML = '';
+
+            Object.keys(categoryStats).forEach(cat => {
+                const stat = categoryStats[cat];
+                const pct = stat.total > 0 ? Math.round((stat.correct / stat.total) * 100) : 0;
+                
+                const div = document.createElement('div');
+                div.className = "bg-slate-900/90 p-2.5 rounded-lg border border-slate-700 flex justify-between items-center";
+                div.innerHTML = `
+                    <span class="text-gray-300 font-medium truncate">${cat}</span>
+                    <span class="font-pixel text-[10px] ${pct >= 70 ? 'text-green-400' : 'text-amber-400'}">${stat.correct}/${stat.total} (${pct}%)</span>
+                `;
+                breakdownContainer.appendChild(div);
+            });
+
+            saveScoreToLeaderboard(playerName, parseFloat(finalGrade), score);
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        function saveScoreToLeaderboard(name, grade, pts) {
+            try {
+                let leaderboard = JSON.parse(localStorage.getItem('mario_limits_leaderboard') || '[]');
+                leaderboard.push({ name: name, grade: grade, points: pts, date: new Date().toLocaleDateString() });
+                
+                leaderboard.sort((a, b) => b.points - a.points || b.grade - a.grade);
+                leaderboard = leaderboard.slice(0, 10);
+                localStorage.setItem('mario_limits_leaderboard', JSON.stringify(leaderboard));
+            } catch(e) {}
+        }
+
+        function openLeaderboardModal() {
+            const modal = document.getElementById('modal-leaderboard');
+            const tbody = document.getElementById('modal-leaderboard-body');
+            tbody.innerHTML = '';
+
+            let leaderboard = [];
+            try {
+                leaderboard = JSON.parse(localStorage.getItem('mario_limits_leaderboard') || '[]');
+            } catch(e) {}
+
+            if (leaderboard.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-gray-400 italic">No hay registros aún. ¡Sé el primero!</td></tr>`;
+            } else {
+                leaderboard.forEach((entry, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.className = idx % 2 === 0 ? "bg-slate-800/50" : "bg-slate-900/50";
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-1 font-pixel text-yellow-400">${idx + 1}</td>
+                        <td class="py-2.5 px-2 font-bold text-gray-100 truncate max-w-[120px]">${entry.name}</td>
+                        <td class="py-2.5 px-2 text-center font-pixel text-green-300">${entry.grade.toFixed(1)}</td>
+                        <td class="py-2.5 px-2 text-right font-pixel text-yellow-400">${entry.points} pts</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLeaderboardModal() {
+            const modal = document.getElementById('modal-leaderboard');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Initialize Audio on first user gesture
+        document.addEventListener('click', () => {
+            getAudioContext();
+        }, { once: true });
+    </script>
+</body>
+</html>
